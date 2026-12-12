@@ -1,0 +1,15 @@
+.env*
+!.env.example
+**/bin/
+**/obj/
+.vs/
+artifacts/
+downloads/
+sources/
+upload_sources/
+Original_Pali_SuttaCentral.txt
+manifest.json
+*.db*
+*.user
+.key-setup/
+local-data/
