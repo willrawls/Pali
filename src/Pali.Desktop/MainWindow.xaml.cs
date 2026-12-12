@@ -164,7 +164,7 @@ public sealed partial class MainWindow : Window
             if (Uri.TryCreate(p.Url, UriKind.Absolute, out var uri) && uri.Scheme == "https") entry.Children.Add(new HyperlinkButton { Content = "Read at the source ↗", NavigateUri = uri, HorizontalAlignment = HorizontalAlignment.Left });
             stack.Children.Add(entry);
         }
-        await new ContentDialog { XamlRoot = Root.XamlRoot, Title = "Close to the source", Content = new ScrollViewer { Content = stack, MaxHeight = 560 }, CloseButtonText = "Return to conversation" }.ShowAsync();
+        await new ContentDialog { RequestedTheme = ElementTheme.Light, XamlRoot = Root.XamlRoot, Title = "Close to the source", Content = new ScrollViewer { Content = stack, MaxHeight = 560 }, CloseButtonText = "Return to conversation" }.ShowAsync();
     }
 
     private async void OpenSettings(object sender, RoutedEventArgs e)
@@ -176,14 +176,14 @@ public sealed partial class MainWindow : Window
         panel.Children.Add(model); panel.Children.Add(human);
         panel.Children.Add(new TextBlock { Text = "Questions, recent conversation, and up to eight retrieved excerpts are sent to OpenAI when you send a message. The complete canon is searched locally. Responses API storage is disabled. Conversation history is saved locally on this computer.", TextWrapping = TextWrapping.Wrap, FontSize = 12 });
         panel.Children.Add(new TextBlock { Text = "Canon: " + (projectRoot ?? "Not located") + "\nLocal history and settings: " + Settings.DataDirectory, TextWrapping = TextWrapping.Wrap, FontSize = 11 });
-        var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, Title = "A few practical things", Content = panel, PrimaryButtonText = "Save", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary };
+        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Light, XamlRoot = Root.XamlRoot, Title = "A few practical things", Content = panel, PrimaryButtonText = "Save", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary };
         if (await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(model.Text))
         { settings.Model = model.Text.Trim(); settings.HumanTranslationsOnly = human.IsOn; settings.Save(settingsPath); if (ready) ShowReady(); }
     }
     private async void NewConversation(object sender, RoutedEventArgs e)
     {
         if (pending != null || history.Count == 0) return;
-        var result = await new ContentDialog { XamlRoot = Root.XamlRoot, Title = "Begin again?", Content = "The current conversation will be archived locally, and a fresh conversation opened.", PrimaryButtonText = "Begin again", CloseButtonText = "Stay here" }.ShowAsync();
+        var result = await new ContentDialog { RequestedTheme = ElementTheme.Light, XamlRoot = Root.XamlRoot, Title = "Begin again?", Content = "The current conversation will be archived locally, and a fresh conversation opened.", PrimaryButtonText = "Begin again", CloseButtonText = "Stay here" }.ShowAsync();
         if (result != ContentDialogResult.Primary) return;
         try
         {
@@ -193,6 +193,6 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { await Notice("Could not save the archive", ex.Message); }
     }
     private void Stop(object sender, RoutedEventArgs e) => pending?.Cancel();
-    private async Task Notice(string title, string message) => await new ContentDialog { XamlRoot = Root.XamlRoot, Title = title, Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 480 }, CloseButtonText = "Return" }.ShowAsync();
+    private async Task Notice(string title, string message) => await new ContentDialog { RequestedTheme = ElementTheme.Light, XamlRoot = Root.XamlRoot, Title = title, Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 480 }, CloseButtonText = "Return" }.ShowAsync();
     private static SolidColorBrush Brush(string hex) => new(Color.FromArgb(255, Convert.ToByte(hex[..2], 16), Convert.ToByte(hex.Substring(2, 2), 16), Convert.ToByte(hex.Substring(4, 2), 16)));
 }
