@@ -17,6 +17,6 @@ if (args.Contains("--live"))
     using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
     var settings = Settings.Load(Path.Combine(Settings.DataDirectory, "settings.json"));
     var evidence = index.Search("mindfulness of breathing", true);
-    var answer = await new ScholarService(http).AskAsync(key, settings, [new("user", "In two sentences, explain mindfulness of breathing and cite a supplied source.")], evidence, default);
+    var answer = await new ScholarService(http).AskAsync(key, settings, [new("user", "I have finished high school and am completely new to Theravada. I want to follow the path. What is one manageable step I can take this week?")], evidence, default);
     Console.WriteLine(answer.Text);
 }

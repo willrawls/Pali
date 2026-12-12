@@ -25,7 +25,7 @@
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <Grid Padding="0,0,0,19" BorderBrush="#DFE6DC" BorderThickness="0,0,0,1">
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <StackPanel Spacing="5"><TextBlock Text="Venerable Sāgara" FontFamily="Georgia" FontSize="26"/><TextBlock Text="An AI companion for Theravada study" FontSize="12" Foreground="{StaticResource Muted}"/></StackPanel>
+      <StackPanel Spacing="5"><TextBlock Text="Venerable Sāgara" FontFamily="Georgia" FontSize="26"/><TextBlock Text="An AI companion for the Theravada path" FontSize="12" Foreground="{StaticResource Muted}"/></StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
        <Button Content="&#xE710;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="Begin a new conversation" AutomationProperties.Name="New conversation" Click="NewConversation"/>
        <Button Content="&#xE713;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="Model and sources" AutomationProperties.Name="Settings" Click="OpenSettings"/>
@@ -35,17 +35,18 @@
       <ScrollViewer x:Name="ConversationScroll" VerticalScrollBarVisibility="Auto" Padding="0,20,10,20">
        <StackPanel x:Name="Conversation" Spacing="22">
         <StackPanel x:Name="Welcome" Spacing="18" Margin="0,36,0,24">
-         <TextBlock Text="A conversation,&#x0a;rooted in the teachings." FontFamily="Georgia" FontSize="32" TextWrapping="Wrap"/>
-         <TextBlock Text="Bring a question about the Dhamma, a passage you are studying, or something arising in daily life. We can explore it gently, with the Pali Canon close at hand." TextWrapping="Wrap" FontSize="15" LineHeight="25" Foreground="{StaticResource Muted}"/>
+         <TextBlock Text="Take the next step,&#x0a;one day at a time." FontFamily="Georgia" FontSize="32" TextWrapping="Wrap"/>
+         <TextBlock Text="You do not need to know Buddhist terms or have meditation experience. Bring what is happening in your life, and we can explore a kind, practical way forward." TextWrapping="Wrap" FontSize="15" LineHeight="25" Foreground="{StaticResource Muted}"/>
          <TextBlock Text="BEGIN WITH A QUESTION" FontSize="10" CharacterSpacing="140" Margin="0,16,0,0"/>
          <Button Content="How can I meet anxiety with kindness?" HorizontalAlignment="Left" Click="Starter"/>
-         <Button Content="What does not-self actually mean?" HorizontalAlignment="Left" Click="Starter"/>
-         <Button Content="Explore mindfulness of breathing" HorizontalAlignment="Left" Click="Starter"/>
+         <Button Content="I am new to Theravada. Where do I begin?" HorizontalAlignment="Left" Click="Starter"/>
+         <Button Content="Help me start a gentle daily practice" HorizontalAlignment="Left" Click="Starter"/>
         </StackPanel>
        </StackPanel>
       </ScrollViewer>
      </Grid>
      <StackPanel Grid.Row="2" Spacing="10">
+      <Button x:Name="SetupButton" Content="Connect OpenAI · Open the setup checklist" HorizontalAlignment="Left" Visibility="Collapsed" Click="OpenApiSetup"/>
       <StackPanel Orientation="Horizontal" Spacing="9"><ProgressRing x:Name="Busy" Width="15" Height="15" IsActive="False" Visibility="Collapsed" Foreground="#557B66"/><TextBlock x:Name="Status" Text="Preparing the local canon…" Foreground="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="520"/></StackPanel>
       <Border Background="#FFFFFF" CornerRadius="20" BorderThickness="1" BorderBrush="#D5DED2" Padding="14,10,10,10">
        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -54,7 +55,7 @@
        </Grid>
       </Border>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-       <TextBlock Text="AI study companion · Check citations · Not a human monk" Foreground="#7B887C" FontSize="10" TextWrapping="Wrap"/>
+       <TextBlock Text="AI companion · Not a human monk or a substitute for a teacher" Foreground="#7B887C" FontSize="10" TextWrapping="Wrap"/>
        <Button x:Name="CancelButton" Grid.Column="1" Content="Stop" Padding="10,2" Visibility="Collapsed" Click="Stop"/>
       </Grid>
      </StackPanel>

@@ -49,6 +49,29 @@ public sealed class CanonAndScholarTests : IDisposable
         File.WriteAllText(Path.Combine(root, ".env.local"), "# Local\nOPENAI_API_KEY='test-project-value'\n");
         Assert.Equal("test-project-value", ProjectPaths.ReadApiKey(root));
     }
+    [Fact] public void SavingAKeyPreservesUnrelatedEntriesAndReplacesOnlyTheKey()
+    {
+        var file = Path.Combine(root, ".env.local");
+        File.WriteAllText(file, "# Local settings\nPALI_HOME=somewhere\nOPENAI_API_KEY = old-value\nOPENAI_API_KEY=duplicate-value\n");
+        ApiKeySetup.SaveKey(root, "sk-test-not-a-real-key-1234567890");
+        Assert.Equal("sk-test-not-a-real-key-1234567890", ProjectPaths.ReadApiKey(root));
+        var contents = File.ReadAllText(file);
+        Assert.Contains("# Local settings", contents); Assert.Contains("PALI_HOME=somewhere", contents);
+        Assert.Single(File.ReadAllLines(file), line => line.StartsWith("OPENAI_API_KEY="));
+        Assert.DoesNotContain("old-value", contents); Assert.DoesNotContain("duplicate-value", contents);
+    }
+    [Theory]
+    [InlineData("not-a-key")]
+    [InlineData("sk-short")]
+    [InlineData("sk-test-key-with-a-line\nOTHER=value")]
+    public void InvalidKeyDoesNotOverwriteTheWorkingKey(string invalid)
+    {
+        var file = Path.Combine(root, ".env.local");
+        const string original = "OPENAI_API_KEY=sk-test-existing-fixture-1234567890\n";
+        File.WriteAllText(file, original);
+        var error = Assert.Throws<ArgumentException>(() => ApiKeySetup.SaveKey(root, invalid));
+        Assert.Equal(original, File.ReadAllText(file)); Assert.DoesNotContain(invalid, error.Message);
+    }
     [Fact] public void SplitFileContinuationDoesNotLosePlainText()
     {
         var file = Path.Combine(root, "Human_continuation.txt");

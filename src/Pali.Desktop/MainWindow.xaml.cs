@@ -60,9 +60,16 @@ public sealed partial class MainWindow : Window
         catch (OperationCanceledException) { }
         catch (Exception ex) { Status.Text = "Setup needs attention. Open Settings for details."; await Notice("Could not prepare the canon", ex.Message); }
         finally { SetBusy(false); }
+        if (ready && (ProjectPaths.ReadApiKey(projectRoot!) == null || Environment.GetCommandLineArgs().Contains("--setup")))
+            await ShowApiSetupAsync(openChecklist: true);
     }
 
-    private void ShowReady() => Status.Text = $"{passageCount:N0} local passages · {settings.Model}" + (ProjectPaths.ReadApiKey(projectRoot!) == null ? " · Project key needed" : " · Ready");
+    private void ShowReady()
+    {
+        var needsKey = ProjectPaths.ReadApiKey(projectRoot!) == null;
+        Status.Text = needsKey ? "Connect OpenAI to begin · A setup checklist is available" : "Ready when you are";
+        SetupButton.Visibility = needsKey ? Visibility.Visible : Visibility.Collapsed;
+    }
     private void SetBusy(bool busy)
     {
         Busy.IsActive = busy; Busy.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -88,17 +95,17 @@ public sealed partial class MainWindow : Window
         if (!ready || pending != null || string.IsNullOrWhiteSpace(question)) return;
         if (question.Length > 12000) { await Notice("A little shorter", "Please keep each question under 12,000 characters."); return; }
         var key = ProjectPaths.ReadApiKey(projectRoot!);
-        if (key == null) { await Notice("OpenAI key needed", "Save this project's key as OPENAI_API_KEY in " + Path.Combine(projectRoot!, ".env.local") + ". It stays on this computer and is never included in builds."); return; }
+        if (key == null) { await ShowApiSetupAsync(openChecklist: true); return; }
         pending = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         SetBusy(true); Question.Text = "";
         var turn = new Turn("user", question); history.Add(turn); AddTurn(turn);
         try
         {
-            Status.Text = "Looking for passages in the local canon…";
+            Status.Text = "Taking a moment with your question…";
             var token = pending.Token;
             var retrievalQuery = string.Join(" ", history.Where(t => t.Role == "user").TakeLast(2).Select(t => t.Text));
             var sources = await Task.Run(() => index!.Search(retrievalQuery, settings.HumanTranslationsOnly), token);
-            Status.Text = sources.Count > 0 ? $"Reflecting with {sources.Count} canon excerpts…" : "No close passage found · Answering with that limitation…";
+            Status.Text = "Reflecting on a helpful next step…";
             var answer = await new ScholarService(http).AskAsync(key, settings, history, sources, token);
             var response = new Turn("assistant", answer.Text, answer.Sources); history.Add(response); AddTurn(response);
             SaveConversation(); ShowReady();
@@ -144,7 +151,7 @@ public sealed partial class MainWindow : Window
             actions.Children.Add(copy);
             if (turn.Sources is { Count: > 0 })
             {
-                var sources = new Button { Content = $"View {turn.Sources.Count} retrieved passages", Padding = new Thickness(12, 5, 12, 5), FontSize = 11 };
+                var sources = new Button { Content = "Teachings behind this reply", Padding = new Thickness(12, 5, 12, 5), FontSize = 11 };
                 sources.Click += async (_, _) => await ShowSources(turn.Sources);
                 actions.Children.Add(sources);
             }
@@ -180,10 +187,62 @@ public sealed partial class MainWindow : Window
         panel.Children.Add(model); panel.Children.Add(human);
         panel.Children.Add(new TextBlock { Text = "Questions, recent conversation, and up to eight retrieved excerpts are sent to OpenAI when you send a message. The complete canon is searched locally. Responses API storage is disabled. Conversation history is saved locally on this computer.", TextWrapping = TextWrapping.Wrap, FontSize = 12 });
         panel.Children.Add(new TextBlock { Text = "Canon: " + (projectRoot ?? "Not located") + "\nLocal history and settings: " + Settings.DataDirectory, TextWrapping = TextWrapping.Wrap, FontSize = 11 });
-        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Light, XamlRoot = Root.XamlRoot, Title = "A few practical things", Content = panel, PrimaryButtonText = "Save", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(model.Text))
+        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Light, XamlRoot = Root.XamlRoot, Title = "A few practical things", Content = panel, PrimaryButtonText = "Save", SecondaryButtonText = "OpenAI setup", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary };
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(model.Text))
         { settings.Model = model.Text.Trim(); settings.HumanTranslationsOnly = human.IsOn; settings.Save(settingsPath); if (ready) ShowReady(); }
+        else if (result == ContentDialogResult.Secondary) await ShowApiSetupAsync(openChecklist: true);
     }
+    private async void OpenApiSetup(object sender, RoutedEventArgs e) => await ShowApiSetupAsync(openChecklist: true);
+
+    private async Task ShowApiSetupAsync(bool openChecklist)
+    {
+        if (projectRoot == null || pending != null) return;
+        if (openChecklist)
+        {
+            try
+            {
+                var page = await Windows.Storage.StorageFile.GetFileFromPathAsync(Path.Combine(AppContext.BaseDirectory, "Assets", "openai-setup.html"));
+                if (!await Launcher.LaunchFileAsync(page))
+                    await Notice("Open the setup checklist", "Open Assets/openai-setup.html beside the app to follow the clickable setup steps.");
+            }
+            catch (Exception) { await Notice("Open the setup checklist", "Open Assets/openai-setup.html beside the app to follow the clickable setup steps."); }
+        }
+        var existingKey = ProjectPaths.ReadApiKey(projectRoot);
+        var panel = new StackPanel { Spacing = 14, Width = 460 };
+        panel.Children.Add(new TextBlock { Text = "The browser checklist walks you through your account, API billing and creating a key. Return here to save it privately and test the connection.", TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = existingKey == null ? "No key is configured for this Pali installation." : "A key is already configured. Leave this field empty to test it without replacing it.", TextWrapping = TextWrapping.Wrap, FontSize = 12 });
+        var keyBox = new PasswordBox { Header = "OpenAI secret key", PlaceholderText = "Paste your new key here", PasswordRevealMode = PasswordRevealMode.Hidden };
+        panel.Children.Add(keyBox);
+        panel.Children.Add(new TextBlock { Text = "The key is saved only in this installation's .env.local file. It is not placed in the browser checklist, conversation, or Git. Testing sends a short request to OpenAI and may incur a small API charge.", TextWrapping = TextWrapping.Wrap, FontSize = 12 });
+        var feedback = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 }; panel.Children.Add(feedback);
+        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Light, XamlRoot = Root.XamlRoot, Title = "Connect OpenAI", Content = panel, PrimaryButtonText = "Save and test", CloseButtonText = "Later" };
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            args.Cancel = true;
+            var deferral = args.GetDeferral(); dialog.IsPrimaryButtonEnabled = false;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(keyBox.Password)) ApiKeySetup.SaveKey(projectRoot, keyBox.Password);
+                keyBox.Password = "";
+                var key = ProjectPaths.ReadApiKey(projectRoot) ?? throw new InvalidOperationException("Create a key using the checklist, then paste it above.");
+                feedback.Text = "Checking the connection…";
+                var answer = await new ScholarService(http).AskAsync(key, settings, new Turn[] { new("user", "Reply with one short greeting for a new Theravada practitioner.") }, [], lifetime.Token);
+                feedback.Text = "Connected. Return to your conversation whenever you are ready.";
+                dialog.CloseButtonText = "Begin"; dialog.PrimaryButtonText = "Test again"; ShowReady();
+            }
+            catch (Exception ex)
+            {
+                keyBox.Password = "";
+                feedback.Text = ex is HttpRequestException ? "Could not reach OpenAI. Check your internet connection and try again." : ex.Message;
+                ShowReady();
+            }
+            finally { dialog.IsPrimaryButtonEnabled = true; deferral.Complete(); }
+        };
+        await dialog.ShowAsync();
+        keyBox.Password = "";
+    }
+
     private async void NewConversation(object sender, RoutedEventArgs e)
     {
         if (pending != null || history.Count == 0) return;

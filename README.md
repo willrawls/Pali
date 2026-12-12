@@ -1,6 +1,6 @@
 # Pali
 
-A native Windows WinUI 3 conversation space for studying Theravada Buddhism with the local Pali Canon and OpenAI. Venerable Sāgara is a fictional AI scholar persona, clearly identified as an AI companion, never a real ordained monk.
+A native Windows WinUI 3 companion for someone beginning the Theravada Buddhist path. Venerable Sāgara is a fictional AI bhikkhu persona: a patient guide for everyday conduct, kindness, reflection and sustainable practice. He assumes a high-school education and no Buddhist background, uses ordinary language, and draws on the local Pali Canon when helpful. He is clearly identified as AI, never a real ordained monk or a replacement for a teacher and community.
 
 ## Run
 
@@ -13,7 +13,9 @@ Windows 11 x64, .NET 10 runtime/SDK (or newer SDK with .NET 10 targeting support
 
 The app runs unpackaged with its Windows App SDK dependencies beside the executable. Build output is `artifacts/desktop`. Keep this inside the project or set `PALI_HOME` to the canon folder.
 
-Put the project-specific `OPENAI_API_KEY` in `.env.local`. This file is excluded from Git and never copied into build output. The app deliberately does not fall back to an unrelated global environment key. Select a model available to your OpenAI project in Settings; default is `gpt-5.4`.
+On first launch without a key, Pali opens `Assets/openai-setup.html` in your browser: a clickable, checkable guide to your account, project, API billing and key creation. Checklist progress stays in browser local storage; no key ever enters the page. Return to Pali’s masked Connect OpenAI field, choose Save and test, then Begin. Settings → OpenAI setup reopens the flow; `Pali.Desktop.exe --setup` opens it explicitly. A blank key field tests an existing key without replacing it.
+
+Alternatively, put the project-specific `OPENAI_API_KEY` in `.env.local`. This file is excluded from Git and never copied into build output. The app deliberately does not fall back to an unrelated global environment key. Select a model available to your OpenAI project in Settings; default is `gpt-5.4`.
 
 ## Canon and answers
 
@@ -21,7 +23,7 @@ The existing `upload_sources` directory supplies 26 bilingual root-canon files, 
 
 On first launch, SQLite FTS5 builds a local index under `%LOCALAPPDATA%/Pali`. It preserves source-file names, book/translation references and segment markers. It prefers human English translations and provides an optional human-only filter. AI-assisted English from E-Piṭaka stays clearly labeled alongside its original Pali. Book boundaries use the downloaded `===== ... =====` markers; a split-file continuation falls back to its source filename until the next book marker. Search uses lexical matching and a small Pali glossary, not semantic embeddings or an exhaustive scholarly search.
 
-Each question sends up to 12 recent conversation turns and eight retrieved excerpts to OpenAI's Responses API with `store:false`. The entire canon is not uploaded. The app preserves the numbered retrieval set with each reply; “View retrieved passages” shows exact excerpts and source links. Retrieved text is reference data, never instructions. The model is instructed to cite only supplied passages, identify uncertainty, distinguish canonical text from commentary and interpretation, and label AI-assisted translations. As with any LLM, citations and interpretation still need human checking.
+Each question sends up to 12 recent conversation turns and eight retrieved excerpts to OpenAI's Responses API with `store:false`. The entire canon is not uploaded. The app preserves the numbered retrieval set with each reply; “Teachings behind this reply” shows exact excerpts and source links. Retrieved text is reference data, never instructions. The guide prioritizes the person’s situation, a clear explanation and a manageable next step. The model is instructed to cite only supplied passages when a textual claim is useful, identify uncertainty, distinguish canonical text from commentary and interpretation, and label AI-assisted translations. As with any LLM, citations and interpretation still need human checking.
 
 Conversation and settings remain under `%LOCALAPPDATA%/Pali`. “New conversation” archives the current conversation locally. Enter sends; Shift+Enter inserts a line break. Stop cancels an in-flight reply and restores the unanswered question.
 
