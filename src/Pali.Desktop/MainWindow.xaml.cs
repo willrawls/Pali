@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -29,7 +30,10 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1440, 960));
+        // Position before Activate so the first visible frame is already centered.
+        var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        var bounds = WindowPlacement.CenterInWorkArea(workArea.X, workArea.Y, workArea.Width, workArea.Height);
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(bounds.X, bounds.Y, bounds.Width, bounds.Height));
         Closed += (_, _) => { lifetime.Cancel(); pending?.Cancel(); http.Dispose(); };
         var image = Path.Combine(AppContext.BaseDirectory, "Assets", "ocean-monk.png");
         if (File.Exists(image)) Ocean.Source = new BitmapImage(new Uri(image));
