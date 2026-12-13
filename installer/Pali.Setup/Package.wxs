@@ -1,0 +1,47 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Package Name="Pali â€” Walk the path" Manufacturer="Already Here" Version="0.2.0" UpgradeCode="A15FBCAE-0F11-435A-B9C2-2CA2BB734130" Scope="perUser" Compressed="yes">
+ <MajorUpgrade DowngradeErrorMessage="A newer Pali version is already installed."/>
+ <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
+ <Launch Condition="VersionNT64" Message="Pali requires 64-bit Windows 11."/>
+ <Property Id="OPENAI_API_KEY" Hidden="yes" Secure="yes"/>
+ <Property Id="PALI_SEALED_KEY" Hidden="yes" Secure="yes"/>
+ <Property Id="PALI_VALIDATED" Secure="yes"/>
+ <Property Id="SaveSealedKey" Hidden="yes"/>
+ <Binary Id="Actions" SourceFile="$(var.CustomActionPath)"/>
+ <CustomAction Id="OpenHelp" BinaryRef="Actions" DllEntry="OpenHelp" Execute="immediate" Return="ignore"/>
+ <CustomAction Id="ValidateKey" BinaryRef="Actions" DllEntry="ValidateKey" Execute="immediate" Return="check" HideTarget="yes"/>
+ <CustomAction Id="RequireValidatedKey" Error="An OpenAI API key must be entered and successfully validated before Pali can be installed."/>
+ <CustomAction Id="PrepareSealedKey" Property="SaveSealedKey" Value="Key=[PALI_SEALED_KEY]" HideTarget="yes"/>
+ <CustomAction Id="SaveSealedKey" BinaryRef="Actions" DllEntry="SaveSealedKey" Execute="deferred" Impersonate="yes" Return="check" HideTarget="yes"/>
+ <CustomAction Id="RollbackKey" BinaryRef="Actions" DllEntry="RollbackKey" Execute="rollback" Impersonate="yes" Return="ignore"/>
+ <CustomAction Id="CommitKey" BinaryRef="Actions" DllEntry="CommitKey" Execute="commit" Impersonate="yes" Return="check"/>
+ <StandardDirectory Id="LocalAppDataFolder"><Directory Id="Programs" Name="Programs"><Directory Id="INSTALLFOLDER" Name="Pali"/></Directory></StandardDirectory>
+ <StandardDirectory Id="ProgramMenuFolder"><Directory Id="MenuFolder" Name="Pali"><Component Id="Shortcut" Guid="C43D399D-B028-43F0-B9A6-86E653E7139A"><Shortcut Id="PaliShortcut" Name="Walk the path â€” Pali" Target="[INSTALLFOLDER]Pali.Desktop.exe" WorkingDirectory="INSTALLFOLDER"/><RemoveFolder Id="RemoveMenu" On="uninstall"/><RegistryValue Root="HKCU" Key="Software\AlreadyHere\Pali" Name="Installed" Type="integer" Value="1" KeyPath="yes"/></Component></Directory></StandardDirectory>
+ <Feature Id="Main" Title="Pali" Level="1"><ComponentGroupRef Id="Payload"/><ComponentRef Id="Shortcut"/></Feature>
+ <UIRef Id="WixUI_Common"/>
+ <UI>
+  <DialogRef Id="FilesInUse"/><DialogRef Id="ErrorDlg"/><DialogRef Id="FatalError"/><DialogRef Id="UserExit"/><DialogRef Id="ExitDialog"/>
+  <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return"/>
+  <TextStyle Id="Normal" FaceName="Segoe UI" Size="9"/><TextStyle Id="Heading" FaceName="Segoe UI" Size="14" Bold="yes"/><Property Id="DefaultUIFont" Value="Normal"/>
+  <Dialog Id="ApiKeyDlg" Width="400" Height="300" Title="Walk the path â€” Pali setup">
+   <Control Id="Title" Type="Text" X="20" Y="18" Width="360" Height="24" Text="{\Heading}A quiet place for the path ahead"/>
+   <Control Id="Body" Type="Text" X="20" Y="55" Width="360" Height="63" Text="Pali uses your own OpenAI API account. Enter a project API key to install. It will be checked online and encrypted for your Windows account. API billing is separate from ChatGPT; usage may incur charges. Restricted keys need Models read permission for this check."/>
+   <Control Id="Label" Type="Text" X="20" Y="128" Width="360" Height="18" Text="OpenAI project secret key"/>
+   <Control Id="Key" Type="Edit" X="20" Y="150" Width="360" Height="20" Property="OPENAI_API_KEY" Password="yes"/>
+   <Control Id="Help" Type="PushButton" X="20" Y="185" Width="155" Height="22" Text="Open key setup instructions"><Publish Event="DoAction" Value="OpenHelp"/></Control>
+   <Control Id="Privacy" Type="Text" X="20" Y="220" Width="360" Height="28" Text="Your key is never sent to Already Here. Validation goes directly to OpenAI. The canon and application are included in this installer."/>
+   <Control Id="Install" Type="PushButton" X="218" Y="266" Width="78" Height="22" Default="yes" Text="Install"><Publish Event="DoAction" Value="ValidateKey" Order="1"/><Publish Event="EndDialog" Value="Return" Condition="PALI_VALIDATED = 1" Order="2"/></Control>
+   <Control Id="Cancel" Type="PushButton" X="304" Y="266" Width="76" Height="22" Cancel="yes" Text="Cancel"><Publish Event="EndDialog" Value="Exit"/></Control>
+  </Dialog>
+ </UI>
+ <InstallUISequence><Show Dialog="FatalError" OnExit="error"/><Show Dialog="UserExit" OnExit="cancel"/><Show Dialog="ExitDialog" OnExit="success"/><Show Dialog="ApiKeyDlg" After="CostFinalize" Condition="NOT Installed AND NOT REMOVE"/></InstallUISequence>
+ <AdminUISequence><Show Dialog="FatalError" OnExit="error"/><Show Dialog="UserExit" OnExit="cancel"/><Show Dialog="ExitDialog" OnExit="success"/></AdminUISequence>
+ <InstallExecuteSequence>
+  <Custom Action="ValidateKey" Before="InstallInitialize" Condition="NOT Installed AND NOT REMOVE"/>
+  <Custom Action="RequireValidatedKey" After="ValidateKey" Condition="NOT Installed AND NOT REMOVE AND PALI_VALIDATED &lt;&gt; 1"/>
+  <Custom Action="PrepareSealedKey" After="InstallFiles" Condition="NOT Installed AND NOT REMOVE"/>
+  <Custom Action="RollbackKey" After="PrepareSealedKey" Condition="NOT Installed AND NOT REMOVE"/>
+  <Custom Action="CommitKey" After="SaveSealedKey" Condition="NOT Installed AND NOT REMOVE"/>
+  <Custom Action="SaveSealedKey" After="RollbackKey" Condition="NOT Installed AND NOT REMOVE"/>
+ </InstallExecuteSequence>
+</Package></Wix>

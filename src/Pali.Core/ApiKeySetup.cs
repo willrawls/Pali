@@ -7,6 +7,7 @@ public static class ApiKeySetup
         key = key.Trim();
         if (!key.StartsWith("sk-", StringComparison.Ordinal) || key.Length < 20 || key.Any(char.IsWhiteSpace))
             throw new ArgumentException("Paste the complete OpenAI secret key. It starts with sk- and contains no spaces or line breaks.");
+        if (File.Exists(Path.Combine(projectRoot, "Pali.installed"))) { UserKeyStore.Save(key); return; }
         var file = Path.Combine(projectRoot, ".env.local");
         // Refuse redirected destinations, and preserve unrelated environment entries and comments.
         if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)

@@ -51,6 +51,6 @@ public static class ProjectPaths
                     if (!string.IsNullOrWhiteSpace(value)) return value;
                 }
             }
-        return null; // Deliberately require this project's approved key, not an unrelated global key.
+        return File.Exists(Path.Combine(root, "Pali.installed")) ? UserKeyStore.Read() : null; // Installed credentials are per-user; never fall back to an unrelated global key.
     }
 }

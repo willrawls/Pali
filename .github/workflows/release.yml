@@ -1,0 +1,86 @@
+name: Build installable Pali releases
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (v0.2.0)
+        required: true
+        default: v0.2.0
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Download reviewed canon
+        shell: pwsh
+        run: ./Download-Canon.ps1
+      - name: Test and package MSI
+        shell: pwsh
+        run: |
+          dotnet test tests/Pali.Tests/Pali.Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+          ./scripts/Build-WindowsInstaller.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: artifacts/installers/*.msi
+  unix:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: macos-14
+            rid: osx-arm64
+          - os: macos-15-intel
+            rid: osx-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Download reviewed canon
+        shell: pwsh
+        run: ./Download-Canon.ps1
+      - name: Test core
+        run: dotnet test tests/Pali.Tests/Pali.Tests.csproj -c Release
+      - name: Compile and package native application
+        run: python scripts/package-unix.py ${{ matrix.rid }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}-installer
+          path: |
+            artifacts/installers/*.pkg
+            artifacts/installers/*.deb
+            artifacts/installers/*.tar.gz
+  release:
+    needs: [windows, unix]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish packages and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          cd packages
+          sha256sum * > SHA256SUMS.txt
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$COMMIT" --title "Pali — Walk the path 0.2.0" --notes "Windows MSI requires an OpenAI project API key and validates it directly with OpenAI. All packages include the reviewed canon and a self-contained .NET runtime. Windows uses WinUI 3; macOS/Linux use Avalonia and the same Pali core. macOS PKGs are unsigned and not notarized; Linux targets Debian/Ubuntu x64. API usage has separate billing. Native macOS/Linux desktop interaction has not been verified on a physical machine."
+          gh release upload "$TAG" * --clobber

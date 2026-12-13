@@ -13,3 +13,6 @@ manifest.json
 *.user
 .key-setup/
 local-data/
+
+installer/Pali.Setup/Payload.wxs
+*.wixpdb
