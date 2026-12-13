@@ -42,3 +42,14 @@ dotnet publish src/Pali.Desktop/Pali.Desktop.csproj -c Release -o artifacts/desk
 Downloaded texts keep their own licenses: SuttaCentral Bilara translations CC0; E-Piṭaka Pali public domain and English CC BY 4.0. See `upload_sources/00_Pali_Source_Guide.txt`, https://epitaka.org/about and https://suttacentral.net/licensing. They are not relicensed by this repository.
 
 The ocean background was generated with the built-in image-generation tool for this app. Its generation prompt is recorded in `docs/background-prompt.txt`.
+
+
+## Installable releases (0.2.0)
+
+[Walk the path](https://alreadyhere.training/walk-the-path/) provides downloads and an OpenAI setup checklist. Packages live at https://github.com/willrawls/Pali/releases/tag/v0.2.0.
+
+Windows: one self-contained x64 MSI includes WinUI 3, .NET and the canon. Setup requires a project API key, checks it directly against OpenAI's Models endpoint, and blocks interactive and quiet installation without successful validation. Internet access and Models read permission are required. API billing and model access are separate from this authentication check. The key is protected with Windows DPAPI for the installing user and saved when installation commits. Installation is per-user; uninstall retains conversations and credentials. No key is bundled. The MSI is unsigned.
+
+macOS: Apple Silicon and Intel PKGs install the Avalonia desktop application in /Applications. They are unsigned and not notarized; macOS may require explicit approval in Privacy & Security. Linux: a Debian/Ubuntu x64 DEB and portable tar.gz provide the same interface. macOS/Linux ask for a key on first run; Windows requires it during installation. Their key is stored in a user-only (0600) local file, not an OS keychain. All interfaces share Pali.Core and local sources. Native macOS/Linux GUI operation requires device verification.
+
+Build Windows with `./scripts/Build-WindowsInstaller.ps1` after `./Download-Canon.ps1`. On the matching native OS run `python scripts/package-unix.py osx-arm64`, `osx-x64` or `linux-x64`. The manually dispatched release workflow builds on native GitHub runners, runs tests, and publishes installers plus SHA256SUMS.txt. WiX 4 is used; legacy ICE03 language-ID validation is suppressed for current .NET resource languages. Other MSI validation remains enabled.
