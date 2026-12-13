@@ -28,6 +28,14 @@ jobs:
           dotnet test tests/Pali.Tests/Pali.Tests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
           ./scripts/Build-WindowsInstaller.ps1
+      - name: Verify missing-key installation gate
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path artifacts/installers/Pali-Windows-x64.msi).Path
+          $log = Join-Path $PWD 'artifacts/no-key.log'
+          $install = Start-Process msiexec.exe -ArgumentList @('/i', $msi, '/qn', '/norestart', 'PALI_VALIDATED=1', '/l*v', $log) -Wait -PassThru
+          if ($install.ExitCode -ne 1603) { throw 'Missing-key installation was not rejected' }
+          if (!(Select-String -Path $log -SimpleMatch 'Action start' | Where-Object { $_ -match 'RequireValidatedKey' })) { throw 'Key-validation gate did not run' }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
