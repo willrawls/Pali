@@ -1,4 +1,7 @@
 import unittest
+from pathlib import Path
+import tempfile
+from scripts.stage_sources import stage_sources
 from scripts.book_sources import collect, english_only, ep_book, human_book, pack
 from collections import defaultdict
 
@@ -21,5 +24,17 @@ class BookSourcesTests(unittest.TestCase):
  def test_parallel_material_is_labeled(self):
   groups=defaultdict(list);collect(groups,[('ma1 | patton','English parallel')],False)
   self.assertIn('COMPARATIVE NON-PALI',groups['11_MajjhimaNikaya'][0][0])
+
+ def test_reused_payload_does_not_keep_old_pali_files(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);source=root/'upload_sources';source.mkdir();(source/'Book_DN.txt').write_text('English',encoding='utf-8')
+   output=root/'artifacts/payload';old=output/'upload_sources';old.mkdir(parents=True);(old/'Bilingual_old.txt').write_text('Old Pali',encoding='utf-8')
+   stage_sources(root,output)
+   self.assertEqual([p.name for p in old.iterdir()],['Book_DN.txt'])
+   self.assertEqual(len(list((root/'artifacts/source-backups').rglob('Bilingual_old.txt'))),1)
+ def test_payload_outside_artifacts_is_rejected(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   with self.assertRaises(ValueError):stage_sources(root,root/'outside')
 
 if __name__=='__main__':unittest.main()

@@ -6,7 +6,8 @@ $payload = Join-Path $root 'artifacts\payload'
 New-Item -ItemType Directory -Path $payload -Force | Out-Null
 dotnet publish src/Pali.Desktop/Pali.Desktop.csproj -c Release -r win-x64 --self-contained true -o $payload
 if ($LASTEXITCODE -ne 0) { throw 'Desktop publish failed' }
-Copy-Item -LiteralPath (Join-Path $root 'upload_sources') -Destination $payload -Recurse -Force
+python scripts/stage_sources.py $payload
+if ($LASTEXITCODE -ne 0) { throw 'English source staging failed' }
 Set-Content -LiteralPath (Join-Path $payload 'Pali.installed') -Value $Version -Encoding utf8
 python scripts/harvest-msi.py
 if ($LASTEXITCODE -ne 0) { throw 'Payload harvest failed' }
