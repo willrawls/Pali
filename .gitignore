@@ -16,3 +16,5 @@ local-data/
 
 installer/Pali.Setup/Payload.wxs
 *.wixpdb
+
+**/__pycache__/

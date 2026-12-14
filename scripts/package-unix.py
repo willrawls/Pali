@@ -1,7 +1,7 @@
 from pathlib import Path
 import os,sys,shutil,subprocess,json
 root=Path(__file__).resolve().parents[1]
-rid=sys.argv[1];version=sys.argv[2] if len(sys.argv)>2 else '0.2.0'
+rid=sys.argv[1];version=sys.argv[2] if len(sys.argv)>2 else '0.2.1'
 out=root/'artifacts'/'unix'/rid
 out.mkdir(parents=True,exist_ok=True)
 subprocess.run(['dotnet','publish',str(root/'src/Pali.CrossPlatform/Pali.CrossPlatform.csproj'),'-c','Release','-r',rid,'--self-contained','true','-o',str(out)],check=True)

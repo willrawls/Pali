@@ -14,7 +14,10 @@ foreach ($source in $sources) {
         throw "The source archive $($source.Name) differs from the reviewed edition. The E-Pitaka ebook-latest release may have changed. Review the new edition before updating the expected hash. No source files have been overwritten."
     }
 }
-python (Join-Path $PSScriptRoot 'prepare_sources.py')
+python -m pip install -r (Join-Path $PSScriptRoot 'requirements-sources.txt')
+if ($LASTEXITCODE -ne 0) { throw 'Source preparation dependency installation failed.' }
+python -X utf8 (Join-Path $PSScriptRoot 'prepare_sources.py')
 if ($LASTEXITCODE -ne 0) { throw 'Canon preparation failed.' }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\source-guide.txt') -Destination (Join-Path $PSScriptRoot 'upload_sources\00_Pali_Source_Guide.txt') -Force
+python -X utf8 -m scripts.audit_sources
+if ($LASTEXITCODE -ne 0) { throw 'Canonical English coverage audit failed.' }
 Write-Host 'Canon sources are ready. Run ./Start-Pali.ps1 -Build.'

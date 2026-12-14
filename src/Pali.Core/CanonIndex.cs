@@ -20,7 +20,7 @@ public sealed class CanonIndex(string databasePath)
     {
         var files = Directory.GetFiles(directory, "*.txt").Where(f => !Path.GetFileName(f).StartsWith("00_")).Order().ToArray();
         if (files.Length == 0) throw new InvalidOperationException("No canon source files were found.");
-        var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("v3|" + string.Join('|', files.Select(f => $"{Path.GetFileName(f)}:{new FileInfo(f).Length}:{File.GetLastWriteTimeUtc(f).Ticks}")))));
+        var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("v4|" + string.Join('|', files.Select(f => $"{Path.GetFileName(f)}:{new FileInfo(f).Length}:{File.GetLastWriteTimeUtc(f).Ticks}")))));
         Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
         using var db = Open();
         using (var schema = db.CreateCommand())
@@ -61,7 +61,8 @@ public sealed class CanonIndex(string databasePath)
 
     public static IEnumerable<Passage> ReadPassages(string file)
     {
-        var ai = Path.GetFileName(file).StartsWith("Bilingual_", StringComparison.Ordinal);
+        var legacyAi = Path.GetFileName(file).StartsWith("Bilingual_", StringComparison.Ordinal);
+        var ai = legacyAi;
         string reference = Path.GetFileNameWithoutExtension(file), section = "";
         string? url = null;
         var buffer = new StringBuilder(); var chunk = 0; var active = false;
@@ -78,6 +79,7 @@ public sealed class CanonIndex(string databasePath)
             {
                 if (buffer.Length > 0) yield return Flush();
                 reference = line[6..^6]; section = ""; active = true;
+                ai = legacyAi || reference.EndsWith(" | AI-ASSISTED ENGLISH", StringComparison.Ordinal);
                 var match = Regex.Match(reference, @"https://suttacentral\.net/[^\s|]+");
                 url = match.Success ? match.Value : ai ? "https://epitaka.org/en/canon" : null;
                 continue;

@@ -24,6 +24,16 @@ public sealed class CanonAndScholarTests : IDisposable
         Assert.Contains("[mn118:1.1]", human.Text); Assert.Equal("https://suttacentral.net/mn118/en/sujato", human.Url);
         Assert.Equal(2, index.Search("breathing", false).Count);
     }
+    [Fact] public async Task MixedBookBundleKeepsTranslationKindsSeparate()
+    {
+        File.WriteAllText(Path.Combine(root, "Book_MN.txt"), "===== E-Pitaka/MN | AI-ASSISTED ENGLISH =====\nBreathing meditation in the English edition.\n===== mn118 | sujato | https://suttacentral.net/mn118/en/sujato | HUMAN ENGLISH =====\n[mn118:1] Breathing meditation is fruitful.\n===== E-Pitaka/MN2 | AI-ASSISTED ENGLISH =====\nBreathing meditation continues.\n");
+        var index = new CanonIndex(Path.Combine(root, "canon.db"));
+        Assert.Equal(3, await index.EnsureBuiltAsync(root));
+        var human = Assert.Single(index.Search("breathing", true));
+        Assert.False(human.AiAssisted); Assert.Contains("mn118", human.Reference);
+        Assert.Equal("https://suttacentral.net/mn118/en/sujato", human.Url);
+        Assert.Equal(2, index.Search("breathing").Count(p => p.AiAssisted));
+    }
     [Fact] public async Task FailedRebuildPreservesPreviousIndex()
     {
         var file = Path.Combine(root, "Human_test.txt"); File.WriteAllText(file, "===== sn1 | sujato =====\n[sn1:1] Wisdom and compassion\n");

@@ -124,7 +124,7 @@ public sealed class GuideWindow : Window
         var panel = new StackPanel { Margin = new(24), Spacing = 20 };
         foreach (var (source, i) in sources.Select((s, i) => (s, i)))
         {
-            panel.Children.Add(Text($"[{i + 1}] {source.Reference}", 18)); panel.Children.Add(Text(source.AiAssisted ? "AI-assisted English + original Pali" : "Human English translation", 12)); panel.Children.Add(Text(source.Text));
+            panel.Children.Add(Text($"[{i + 1}] {source.Reference}", 18)); panel.Children.Add(Text(source.AiAssisted ? "AI-assisted English" : "Human English translation", 12)); panel.Children.Add(Text(source.Text));
             if (Uri.TryCreate(source.Url, UriKind.Absolute, out var uri) && uri.Scheme == "https") panel.Children.Add(Button("Read at the source", () => { Open(uri.ToString()); return Task.CompletedTask; }));
         }
         window.Content = new ScrollViewer { Content = panel }; await window.ShowDialog(this);

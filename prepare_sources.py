@@ -6,25 +6,10 @@ OUT=BASE/'upload_sources'
 OUT.mkdir(exist_ok=True)
 manifest=[]
 def natural(s): return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)',s)]
-def emit(prefix, docs, header, limit=2800000):
-    if prefix.startswith('Human_'): limit=4500000
-    parts=[]; chunk=''; refs=[]
-    for ref,content in docs:
-        text='\n\n===== '+ref+' =====\n\n'+content
-        while text:
-            room=limit-len(chunk)
-            if len(text)>room:
-                cut=text.rfind('\n',0,room)
-                if cut<room//2: cut=room
-                chunk+=text[:cut]; text=text[cut:]
-                refs.append(ref);parts.append((chunk,refs));chunk='';refs=[]
-            else: chunk+=text;refs.append(ref);text=''
-    if chunk: parts.append((chunk,refs))
-    for i,(content,refs) in enumerate(parts,1):
-        name=f'{prefix}_{i:02d}-of-{len(parts):02d}.txt'
-        data=(header+f'\nPart {i} of {len(parts)}. A book can continue across parts.\n'+content).encode('utf-8')
-        OUT.joinpath(name).write_bytes(data)
-        manifest.append(dict(file=name,bytes=len(data),characters=len(data.decode('utf-8')),sha256=hashlib.sha256(data).hexdigest(),sources=list(dict.fromkeys(refs))))
+from scripts.book_sources import collect, write_bundle
+book_documents = collections.defaultdict(list)
+def emit(prefix, docs, header, limit=None):
+    collect(book_documents, docs, prefix.startswith('Bilingual_'))
 # Canon only: exclude Atthakatha, Tika, and other noncanonical books.
 z=zipfile.ZipFile(BASE/'downloads'/'epitaka-ro_en-md.zip')
 canon=[n for n in z.namelist() if '/Mūla/' in n and n.endswith('.md')]
@@ -65,15 +50,11 @@ for n in sorted(s.namelist(),key=natural):
     eng[basket].append((f'{uid} | {author} | source path: {tail} | https://suttacentral.net/{uid}',text));legacy_count+=1
 for basket,docs in eng.items():
     emit('Human_English_SuttaCentral_'+basket,docs,'PALI CANON — HUMAN ENGLISH TRANSLATIONS AVAILABLE ON SUTTACENTRAL — '+basket+'\nSuttaCentral https://suttacentral.net . Independent alternatives, not a single complete English edition.\nTranslator, canonical identifier, and source URL/path accompany each text.\nBilara snapshot b2eb2fba421f5c6f9b14199af15a7460963bb433; legacy snapshot 23faa2d0b212c8825e9dd6854556e02afe064a53.\nBilara translations CC0; legacy source notices/credits retained in text where present; consult original for individual licensing.\n')
-# Also keep an independent original-Pali transcription locally, outside upload bundle.
+# Original Pali archives remain preserved locally, outside the English-only bundle.
 pali=[n for n in b.namelist() if '/root/pli/ms/' in n and n.endswith('.json')]
-with (BASE/'Original_Pali_SuttaCentral.txt').open('w',encoding='utf-8') as f:
-    f.write('Original Pali from SuttaCentral root/pli/ms; snapshot b2eb2fba421f5c6f9b14199af15a7460963bb433\n')
-    for n in sorted(pali,key=natural):
-        f.write('\n===== '+n.split('/root/')[1]+' =====\n')
-        for k,v in json.loads(b.read(n)).items():f.write(f'[{k}] {v}\n')
+manifest = write_bundle(BASE, book_documents)
 report={'epitaka_root_books':len(canon),'original_pali_segment_files':len(pali),'human_bilara_texts':len(seen),'human_legacy_html_texts':legacy_count,'source_files':manifest}
 (BASE/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps({k:v for k,v in report.items() if k!='source_files'}))
-for x in manifest:print(x['file'],x['bytes'])
-print('UPLOAD FILE COUNT',len(manifest)+1)
+for x in manifest:print(x['file'], x['bytes'], x['tokens'])
+print('UPLOAD FILE COUNT',len(manifest))

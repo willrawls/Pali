@@ -19,9 +19,9 @@ Alternatively, put the project-specific `OPENAI_API_KEY` in `.env.local`. This f
 
 ## Canon and answers
 
-The existing `upload_sources` directory supplies 26 bilingual root-canon files, 13 human-English translation files, and a provenance guide. Those downloaded files are local data, excluded from Git. They can be regenerated from the existing downloaded archives using `python prepare_sources.py`.
+The `upload_sources` directory supplies 38 English book-based files and a provenance guide, fitting the ChatGPT project limit of 40. These cover all 65 root volumes of the reviewed E-Pitaka edition and retain 9,164 human translation documents. Original Pali body text is omitted; book names and technical terms remain. English coverage is complete for this edition, relying on clearly labeled AI-assisted English where complete human translation coverage is unavailable. Those downloaded files are local data, excluded from Git. They can be regenerated from the existing downloaded archives using `python prepare_sources.py`.
 
-On first launch, SQLite FTS5 builds a local index under `%LOCALAPPDATA%/Pali`. It preserves source-file names, book/translation references and segment markers. It prefers human English translations and provides an optional human-only filter. AI-assisted English from E-Piṭaka stays clearly labeled alongside its original Pali. Book boundaries use the downloaded `===== ... =====` markers; a split-file continuation falls back to its source filename until the next book marker. Search uses lexical matching and a small Pali glossary, not semantic embeddings or an exhaustive scholarly search.
+On first launch, SQLite FTS5 builds a local index under `%LOCALAPPDATA%/Pali`. It preserves source-file names, book/translation references and segment markers. It prefers human English translations and provides an optional human-only filter. AI-assisted English from E-Piṭaka stays clearly labeled. Each source marker sets its translation kind independently, so human-only retrieval works inside combined files. Books can span numbered files, but an individual source document never splits between files. Search uses lexical matching and a small Pali glossary, not semantic embeddings or an exhaustive scholarly search.
 
 Each question sends up to 12 recent conversation turns and eight retrieved excerpts to OpenAI's Responses API with `store:false`. The entire canon is not uploaded. The app preserves the numbered retrieval set with each reply; “Teachings behind this reply” shows exact excerpts and source links. Retrieved text is reference data, never instructions. The guide prioritizes the person’s situation, a clear explanation and a manageable next step. The model is instructed to cite only supplied passages when a textual claim is useful, identify uncertainty, distinguish canonical text from commentary and interpretation, and label AI-assisted translations. As with any LLM, citations and interpretation still need human checking.
 
@@ -44,12 +44,15 @@ Downloaded texts keep their own licenses: SuttaCentral Bilara translations CC0; 
 The ocean background was generated with the built-in image-generation tool for this app. Its generation prompt is recorded in `docs/background-prompt.txt`.
 
 
-## Installable releases (0.2.0)
+## Installable releases (0.2.1)
 
-[Walk the path](https://alreadyhere.training/walk-the-path/) provides downloads and an OpenAI setup checklist. Packages live at https://github.com/willrawls/Pali/releases/tag/v0.2.0.
+[Walk the path](https://alreadyhere.training/walk-the-path/) provides downloads and an OpenAI setup checklist. Packages live at https://github.com/willrawls/Pali/releases/tag/v0.2.1.
 
 Windows: one self-contained x64 MSI includes WinUI 3, .NET and the canon. Setup requires a project API key, checks it directly against OpenAI's Models endpoint, and blocks interactive and quiet installation without successful validation. Internet access and Models read permission are required. API billing and model access are separate from this authentication check. The key is protected with Windows DPAPI for the installing user and saved when installation commits. Installation is per-user; uninstall retains conversations and credentials. No key is bundled. The MSI is unsigned.
 
 macOS: Apple Silicon and Intel PKGs install the Avalonia desktop application in /Applications. They are unsigned and not notarized; macOS may require explicit approval in Privacy & Security. Linux: a Debian/Ubuntu x64 DEB and portable tar.gz provide the same interface. macOS/Linux ask for a key on first run; Windows requires it during installation. Their key is stored in a user-only (0600) local file, not an OS keychain. All interfaces share Pali.Core and local sources. Native macOS/Linux GUI operation requires device verification.
 
 Build Windows with `./scripts/Build-WindowsInstaller.ps1` after `./Download-Canon.ps1`. On the matching native OS run `python scripts/package-unix.py osx-arm64`, `osx-x64` or `linux-x64`. The manually dispatched release workflow builds on native GitHub runners, runs tests, and publishes installers plus SHA256SUMS.txt. WiX 4 is used; legacy ICE03 language-ID validation is suppressed for current .NET resource languages. Other MSI validation remains enabled.
+
+
+Source preparation needs `python -m pip install -r requirements-sources.txt`. `python -X utf8 prepare_sources.py` regenerates the 39 files; `python -X utf8 -m scripts.audit_sources` verifies all canonical English against the original reviewed archive and checks hashes and coverage. Each file is under 1.8 million tokens using the larger of cl100k_base and o200k_base counts. Previous upload sets are preserved under artifacts/source-backups. `python -m unittest scripts.test_book_sources` checks extraction and whole-document packing. The local original archives remain preserved; only the English bundles are uploaded and packaged.
