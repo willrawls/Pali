@@ -44,9 +44,9 @@ Downloaded texts keep their own licenses: SuttaCentral Bilara translations CC0; 
 The ocean background was generated with the built-in image-generation tool for this app. Its generation prompt is recorded in `docs/background-prompt.txt`.
 
 
-## Installable releases (0.2.3)
+## Installable releases (0.2.4)
 
-[Walk the path](https://alreadyhere.training/walk-the-path/) provides downloads and an OpenAI setup checklist. Packages live at https://github.com/willrawls/Pali/releases/tag/v0.2.3.
+[Walk the path](https://alreadyhere.training/walk-the-path/) provides downloads and an OpenAI setup checklist. Packages live at https://github.com/willrawls/Pali/releases/tag/v0.2.4.
 
 Windows: one self-contained x64 MSI includes WinUI 3, .NET and the canon. Setup requires a project API key, checks it directly against OpenAI's Models endpoint, and blocks interactive and quiet installation without successful validation. Internet access and Models read permission are required. API billing and model access are separate from this authentication check. The key is protected with Windows DPAPI for the installing user and saved when installation commits. Installation is per-user; uninstall retains conversations and credentials. No key is bundled. The MSI is unsigned.
 
@@ -61,4 +61,6 @@ Source preparation needs `python -m pip install -r requirements-sources.txt`. `p
 Windows setup starts installation on the first Install click, shows visible progress with a disabled Install button, and validates the key once in the execution sequence. The checked Launch after Installation option appears beside the setup-instructions button and launches Pali automatically only after success. Unchecking it leaves the app closed; quiet installs do not auto-launch. Running the same MSI again forces replacement of all program files; rebuilt packages of the same version are also accepted. Conversations and settings remain outside the installation folder. Run `./scripts/Test-WindowsInstaller.ps1 -RunKeyGate` to check the compiled UI flow and missing-key rejection. Native UI checks also cover one-click install, automatic launch, and overwrite on a second run with launch unchecked.
 
 
-New replies and restored latest replies open at their beginning. Long replies align their top with the conversation viewport; short replies remain fully visible. Sent questions still scroll into view while waiting. The same viewport policy is used by WinUI and Avalonia.
+New replies and restored latest replies open at their beginning. Sending a question moves to a waiting reply slot; the answer fills that same slot, with its beginning at the top. Short replies also have enough trailing space to align at the top. Alt+Up moves to the previous prompt and Alt+Down moves to the next prompt, placing that prompt at the top of the chat. Both WinUI and Avalonia use this behavior.
+
+For an isolated Windows UI check, run `./scripts/Start-ScrollSmoke.ps1`. It builds a Debug app with a synthetic conversation, temporary local data, and an offline response handler. It never uses your conversation or contacts OpenAI. Debug viewport metrics are written to `viewport.json` in the printed temporary profile. Release builds exclude the offline handler and temporary data override.

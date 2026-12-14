@@ -26,11 +26,30 @@ public sealed partial class MainWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private bool ready;
     private int passageCount;
-    private (Border Card, bool Assistant)? lastDisplayedTurn;
+    private readonly List<Border> turnCards = [];
+    private readonly Border conversationTail = new();
+    private Border? pendingReply;
+    private Border? scrollTarget;
 
     public MainWindow()
     {
         InitializeComponent();
+        Conversation.Children.Add(conversationTail);
+        ConversationScroll.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(UpdateTrailingSpace);
+        foreach (var (key, direction) in new[] { (VirtualKey.Up, -1), (VirtualKey.Down, 1) })
+        {
+            var shortcut = new KeyboardAccelerator { Key = key, Modifiers = VirtualKeyModifiers.Menu };
+            shortcut.Invoked += (_, args) => { NavigatePrompt(direction); args.Handled = true; };
+            Root.KeyboardAccelerators.Add(shortcut);
+        }
+#if DEBUG
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PALI_SMOKE_DATA_DIRECTORY")))
+        {
+            http.Dispose(); http = new HttpClient(new OfflineScrollHandler());
+            Title = "Pali · Offline scroll test";
+            ConversationScroll.ViewChanged += (_, _) => RecordScrollSmoke();
+        }
+#endif
         // Position before Activate so the first visible frame is already centered.
         var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
         var bounds = WindowPlacement.CenterInWorkArea(workArea.X, workArea.Y, workArea.Width, workArea.Height);
@@ -100,7 +119,7 @@ public sealed partial class MainWindow : Window
         if (key == null) { await ShowApiSetupAsync(openChecklist: true); return; }
         pending = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         SetBusy(true); Question.Text = "";
-        var turn = new Turn("user", question); history.Add(turn); AddTurn(turn);
+        var turn = new Turn("user", question); history.Add(turn); AddTurn(turn, scroll: false); ShowPendingReply();
         try
         {
             Status.Text = "Taking a moment with your question…";
@@ -122,7 +141,7 @@ public sealed partial class MainWindow : Window
             Status.Text = "The reply could not be completed. Your question is preserved.";
             await Notice("A pause in the conversation", ex is HttpRequestException ? "Could not reach OpenAI. Check the connection and try again." : ex.Message);
         }
-        finally { pending.Dispose(); pending = null; SetBusy(false); Question.Focus(FocusState.Programmatic); }
+        finally { pending.Dispose(); pending = null; SetBusy(false); }
     }
 
     private void RemoveUnansweredTurn(Turn turn)
@@ -132,8 +151,8 @@ public sealed partial class MainWindow : Window
     }
     private void RenderConversation()
     {
-        lastDisplayedTurn = null;
-        Conversation.Children.Clear(); Conversation.Children.Add(Welcome);
+        scrollTarget = null; pendingReply = null; turnCards.Clear();
+        Conversation.Children.Clear(); Conversation.Children.Add(Welcome); Conversation.Children.Add(conversationTail);
         Welcome.Visibility = history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         foreach (var turn in history) AddTurn(turn, scroll: false);
         ScrollToLastTurn();
@@ -161,28 +180,67 @@ public sealed partial class MainWindow : Window
             }
             block.Children.Add(actions);
         }
-        var card = new Border { Child = block, Padding = new Thickness(user ? 20 : 2, 16, user ? 20 : 2, 16), CornerRadius = new CornerRadius(18), Background = user ? Brush("E7EDE2") : new SolidColorBrush(Colors.Transparent) };
-        Conversation.Children.Add(card);
-        lastDisplayedTurn = (card, !user);
+        var card = !user && pendingReply != null ? pendingReply : new Border();
+        card.Child = block;
+        card.Padding = new Thickness(user ? 20 : 2, 16, user ? 20 : 2, 16);
+        card.CornerRadius = new CornerRadius(18);
+        card.Background = user ? Brush("E7EDE2") : new SolidColorBrush(Colors.Transparent);
+        if (card.Parent != Conversation) Conversation.Children.Insert(Conversation.Children.Count - 1, card);
+        if (!user) pendingReply = null;
+        turnCards.Add(card); scrollTarget = card;
         if (scroll) ScrollToLastTurn();
+    }
+
+    private void ShowPendingReply()
+    {
+        var content = new StackPanel { Spacing = 10 };
+        content.Children.Add(new TextBlock { Text = "VENERABLE SĀGARA", FontSize = 10, Foreground = Brush("577451") });
+        content.Children.Add(new TextBlock { Text = "Taking a moment with your question…", FontSize = 16, FontFamily = new("Georgia") });
+        pendingReply = new Border { Child = content, Padding = new Thickness(2, 16, 2, 16) };
+        Conversation.Children.Insert(Conversation.Children.Count - 1, pendingReply);
+        scrollTarget = pendingReply;
+        ScrollToLastTurn();
+    }
+
+    private double TurnTop(Border card) =>
+        card.TransformToVisual(Conversation).TransformPoint(new Windows.Foundation.Point()).Y + ConversationScroll.Padding.Top;
+
+    private void UpdateTrailingSpace()
+    {
+        ConversationScroll.UpdateLayout();
+        var last = pendingReply ?? turnCards.LastOrDefault();
+        var height = last == null ? 0 : ConversationViewport.TrailingSpace(ConversationScroll.ViewportHeight, last.ActualHeight);
+        if (Math.Abs(conversationTail.Height - height) > 0.5 || double.IsNaN(conversationTail.Height)) conversationTail.Height = height;
+        ConversationScroll.UpdateLayout();
     }
 
     private void ScrollToLastTurn()
     {
-        // Queue after the composer is enabled/focused and the reply has its final height.
         DispatcherQueue.TryEnqueue(() =>
         {
-            ConversationScroll.UpdateLayout();
-            var offset = 0d;
-            if (lastDisplayedTurn is { } displayed && displayed.Card.Parent == Conversation)
-            {
-                var top = displayed.Card.TransformToVisual(Conversation).TransformPoint(new Windows.Foundation.Point()).Y
-                    + ConversationScroll.Padding.Top;
-                offset = ConversationViewport.OffsetForTurn(displayed.Assistant, top,
-                    ConversationScroll.ExtentHeight, ConversationScroll.ViewportHeight);
-            }
+            UpdateTrailingSpace();
+            var offset = scrollTarget?.Parent == Conversation
+                ? ConversationViewport.OffsetForTop(TurnTop(scrollTarget), ConversationScroll.ExtentHeight, ConversationScroll.ViewportHeight) : 0;
             ConversationScroll.ChangeView(null, offset, null, disableAnimation: true);
+#if DEBUG
+            DispatcherQueue.TryEnqueue(RecordScrollSmoke);
+#endif
         });
+    }
+
+    private void NavigatePrompt(int direction)
+    {
+        if (turnCards.Count == 0) return;
+        UpdateTrailingSpace();
+        var current = 0;
+        for (var i = 0; i < turnCards.Count; i++)
+            if (TurnTop(turnCards[i]) <= ConversationScroll.VerticalOffset + 1) current = i;
+        if (pendingReply != null && TurnTop(pendingReply) <= ConversationScroll.VerticalOffset + 1) current = history.Count;
+        if (ConversationViewport.FindPrompt(history, current, direction) is { } target)
+        {
+            scrollTarget = turnCards[target];
+            ScrollToLastTurn();
+        }
     }
 
     private async Task ShowSources(List<Passage> passages)

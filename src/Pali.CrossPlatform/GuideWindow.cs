@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.Interactivity;
 using Pali.Core;
 
 namespace Pali.CrossPlatform;
@@ -15,6 +16,10 @@ public sealed class GuideWindow : Window
 {
     private readonly StackPanel conversation = new() { Spacing = 20 };
     private readonly ScrollViewer scroll;
+    private readonly List<Border> turnCards = [];
+    private readonly Border conversationTail = new();
+    private Border? pendingReply;
+    private Border? scrollTarget;
     private readonly TextBox question = new() { PlaceholderText = "What would you like to explore?", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, MaxHeight = 160 };
     private readonly TextBlock status = new() { Text = "Preparing the local canon…", FontSize = 12 };
     private readonly Button send = new() { Content = "Send", IsEnabled = false };
@@ -56,6 +61,12 @@ public sealed class GuideWindow : Window
         send.Click += async (_, _) => await Ask(); composer.Children.Add(send);
         composer.Children.Add(new TextBlock { Text = "AI companion · Not a human monk or a substitute for a teacher", FontSize = 10, Foreground = Ink });
         Grid.SetRow(composer, 2); pane.Children.Add(composer); Grid.SetColumn(pane, 1); layout.Children.Add(pane); Content = layout;
+        scroll.SizeChanged += (_, _) => Dispatcher.UIThread.Post(UpdateTrailingSpace, DispatcherPriority.Loaded);
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.KeyModifiers == KeyModifiers.Alt && e.Key is Key.Up or Key.Down)
+            { NavigatePrompt(e.Key == Key.Up ? -1 : 1); e.Handled = true; }
+        }, RoutingStrategies.Tunnel);
         question.KeyDown += async (_, e) => { if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift)) { e.Handled = true; await Ask(); } };
         Opened += async (_, _) => await Initialize(); Closed += (_, _) => { lifetime.Cancel(); pending?.Cancel(); http.Dispose(); };
     }
@@ -79,45 +90,76 @@ public sealed class GuideWindow : Window
     private static TextBlock Text(string text, int size = 16) => new() { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = size, Foreground = Ink };
     private void Render()
     {
-        conversation.Children.Clear();
+        conversation.Children.Clear(); turnCards.Clear(); pendingReply = null; scrollTarget = null;
         if (history.Count == 0)
         {
             conversation.Children.Add(Text("Take the next step, one day at a time.", 28));
             conversation.Children.Add(Text("You do not need to know Buddhist terms or have meditation experience. Bring what is happening in your life, and we can explore a kind, practical way forward."));
             foreach (var text in new[] { "I am new to Theravada. Where do I begin?", "How can I meet anxiety with kindness?", "Help me start a gentle daily practice" }) conversation.Children.Add(Button(text, async () => { question.Text = text; await Ask(); }));
         }
-        Border? lastCard = null;
-        var lastIsAssistant = false;
-        foreach (var turn in history)
-        {
-            var block = new StackPanel { Spacing = 8 }; block.Children.Add(Text(turn.Role == "user" ? "YOU" : "VENERABLE SĀGARA", 11)); block.Children.Add(Text(turn.Text));
-            if (turn.Sources is { Count: > 0 }) block.Children.Add(Button("Teachings behind this reply", async () => await Sources(turn.Sources)));
-            lastCard = new Border { Padding = new(16), CornerRadius = new(16), Background = Brush.Parse(turn.Role == "user" ? "#DEE8D8" : "#F5F7F0"), Child = block };
-            lastIsAssistant = turn.Role == "assistant";
-            conversation.Children.Add(lastCard);
-        }
+        conversation.Children.Add(conversationTail);
+        foreach (var turn in history) AddTurnCard(turn, scrollToTurn: false);
+        ScrollToTarget();
+    }
+    private void AddTurnCard(Turn turn, bool scrollToTurn = true)
+    {
+        var block = new StackPanel { Spacing = 8 }; block.Children.Add(Text(turn.Role == "user" ? "YOU" : "VENERABLE SĀGARA", 11)); block.Children.Add(Text(turn.Text));
+        if (turn.Sources is { Count: > 0 }) block.Children.Add(Button("Teachings behind this reply", async () => await Sources(turn.Sources)));
+        var card = turn.Role == "assistant" && pendingReply != null ? pendingReply : new Border();
+        card.Child = block; card.Padding = new(16); card.CornerRadius = new(16);
+        card.Background = Brush.Parse(turn.Role == "user" ? "#DEE8D8" : "#F5F7F0");
+        if (card.Parent != conversation) conversation.Children.Insert(conversation.Children.Count - 1, card);
+        if (turn.Role == "assistant") pendingReply = null;
+        turnCards.Add(card); scrollTarget = card;
+        if (scrollToTurn) ScrollToTarget();
+    }
+    private void ShowPendingReply()
+    {
+        var block = new StackPanel { Spacing = 8 }; block.Children.Add(Text("VENERABLE SĀGARA", 11)); block.Children.Add(Text("Taking a moment with your question…"));
+        pendingReply = new Border { Child = block, Padding = new(16), CornerRadius = new(16), Background = Brush.Parse("#F5F7F0") };
+        conversation.Children.Insert(conversation.Children.Count - 1, pendingReply);
+        scrollTarget = pendingReply; ScrollToTarget();
+    }
+    private void UpdateTrailingSpace()
+    {
+        scroll.UpdateLayout();
+        var last = pendingReply ?? turnCards.LastOrDefault();
+        var height = last == null ? 0 : ConversationViewport.TrailingSpace(scroll.Viewport.Height, last.Bounds.Height);
+        if (double.IsNaN(conversationTail.Height) || Math.Abs(conversationTail.Height - height) > 0.5) conversationTail.Height = height;
+        scroll.UpdateLayout();
+    }
+    private void ScrollToTarget()
+    {
         Dispatcher.UIThread.Post(() =>
         {
-            // Ignore stale callbacks if a newer render replaced the conversation.
-            if (lastCard != null && lastCard.Parent != conversation) return;
-            scroll.UpdateLayout();
-            scroll.Offset = new Vector(scroll.Offset.X, lastCard == null ? 0 :
-                ConversationViewport.OffsetForTurn(lastIsAssistant, lastCard.Bounds.Y, scroll.Extent.Height, scroll.Viewport.Height));
+            UpdateTrailingSpace();
+            var offset = scrollTarget?.Parent == conversation ? ConversationViewport.OffsetForTop(scrollTarget.Bounds.Y, scroll.Extent.Height, scroll.Viewport.Height) : 0;
+            scroll.Offset = new Vector(scroll.Offset.X, offset);
         }, DispatcherPriority.Loaded);
+    }
+    private void NavigatePrompt(int direction)
+    {
+        if (turnCards.Count == 0) return;
+        UpdateTrailingSpace();
+        var current = 0;
+        for (var i = 0; i < turnCards.Count; i++) if (turnCards[i].Bounds.Y <= scroll.Offset.Y + 1) current = i;
+        if (pendingReply != null && pendingReply.Bounds.Y <= scroll.Offset.Y + 1) current = history.Count;
+        if (ConversationViewport.FindPrompt(history, current, direction) is { } target)
+        { scrollTarget = turnCards[target]; ScrollToTarget(); }
     }
     private async Task Ask()
     {
         if (!ready || pending != null || string.IsNullOrWhiteSpace(question.Text)) return;
         var key = ProjectPaths.ReadApiKey(root!); if (key == null) { await Configure(); return; }
         var text = question.Text.Trim(); if (text.Length > 12000) { status.Text = "Please keep your question below 12,000 characters."; return; }
-        history.Add(new("user", text)); question.Text = ""; Render(); send.IsEnabled = false;
+        history.Add(new("user", text)); question.Text = ""; AddTurnCard(history[^1], scrollToTurn: false); ShowPendingReply(); send.IsEnabled = false;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token); pending = cancellation;
         try
         {
             status.Text = "Reflecting on a helpful next step…";
             var matches = await Task.Run(() => index!.Search(string.Join(" ", history.Where(t => t.Role == "user").TakeLast(2).Select(t => t.Text)), settings.HumanTranslationsOnly), cancellation.Token);
             var answer = await new ScholarService(http).AskAsync(key, settings, history, matches, cancellation.Token);
-            history.Add(new("assistant", answer.Text, answer.Sources)); Save(); Render(); status.Text = "Ready when you are";
+            history.Add(new("assistant", answer.Text, answer.Sources)); Save(); AddTurnCard(history[^1]); status.Text = "Ready when you are";
         }
         catch (Exception ex) { if (history.LastOrDefault()?.Role == "user") history.RemoveAt(history.Count - 1); question.Text = text; Render(); status.Text = ex is OperationCanceledException ? "Paused. Your question is ready to send again." : ex.Message; }
         finally { pending = null; send.IsEnabled = true; }

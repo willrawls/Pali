@@ -10,7 +10,17 @@ public sealed class Settings
     public string Model { get; set; } = "gpt-5.4";
     public bool HumanTranslationsOnly { get; set; }
     public int MaximumOutputTokens { get; set; } = 3000;
-    public static string DataDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Pali");
+    public static string DataDirectory
+    {
+        get
+        {
+#if DEBUG
+            var smoke = Environment.GetEnvironmentVariable("PALI_SMOKE_DATA_DIRECTORY");
+            if (!string.IsNullOrWhiteSpace(smoke)) return Path.GetFullPath(smoke);
+#endif
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Pali");
+        }
+    }
     public static Settings Load(string path) => File.Exists(path) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)) ?? new() : new();
     public void Save(string path) => AtomicFile.Write(path, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
 }
