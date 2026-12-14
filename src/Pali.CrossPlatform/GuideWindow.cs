@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Pali.Core;
 
 namespace Pali.CrossPlatform;
@@ -85,13 +86,24 @@ public sealed class GuideWindow : Window
             conversation.Children.Add(Text("You do not need to know Buddhist terms or have meditation experience. Bring what is happening in your life, and we can explore a kind, practical way forward."));
             foreach (var text in new[] { "I am new to Theravada. Where do I begin?", "How can I meet anxiety with kindness?", "Help me start a gentle daily practice" }) conversation.Children.Add(Button(text, async () => { question.Text = text; await Ask(); }));
         }
+        Border? lastCard = null;
+        var lastIsAssistant = false;
         foreach (var turn in history)
         {
             var block = new StackPanel { Spacing = 8 }; block.Children.Add(Text(turn.Role == "user" ? "YOU" : "VENERABLE SĀGARA", 11)); block.Children.Add(Text(turn.Text));
             if (turn.Sources is { Count: > 0 }) block.Children.Add(Button("Teachings behind this reply", async () => await Sources(turn.Sources)));
-            conversation.Children.Add(new Border { Padding = new(16), CornerRadius = new(16), Background = Brush.Parse(turn.Role == "user" ? "#DEE8D8" : "#F5F7F0"), Child = block });
+            lastCard = new Border { Padding = new(16), CornerRadius = new(16), Background = Brush.Parse(turn.Role == "user" ? "#DEE8D8" : "#F5F7F0"), Child = block };
+            lastIsAssistant = turn.Role == "assistant";
+            conversation.Children.Add(lastCard);
         }
-        scroll.ScrollToEnd();
+        Dispatcher.UIThread.Post(() =>
+        {
+            // Ignore stale callbacks if a newer render replaced the conversation.
+            if (lastCard != null && lastCard.Parent != conversation) return;
+            scroll.UpdateLayout();
+            scroll.Offset = new Vector(scroll.Offset.X, lastCard == null ? 0 :
+                ConversationViewport.OffsetForTurn(lastIsAssistant, lastCard.Bounds.Y, scroll.Extent.Height, scroll.Viewport.Height));
+        }, DispatcherPriority.Loaded);
     }
     private async Task Ask()
     {

@@ -26,6 +26,7 @@ public sealed partial class MainWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private bool ready;
     private int passageCount;
+    private (Border Card, bool Assistant)? lastDisplayedTurn;
 
     public MainWindow()
     {
@@ -52,8 +53,9 @@ public sealed partial class MainWindow : Window
             if (File.Exists(chatPath))
             {
                 var turns = JsonSerializer.Deserialize<List<Turn>>(await File.ReadAllTextAsync(chatPath, lifetime.Token));
-                if (turns != null) foreach (var turn in turns.TakeLast(60)) { history.Add(turn); AddTurn(turn); }
+                if (turns != null) foreach (var turn in turns.TakeLast(60)) { history.Add(turn); AddTurn(turn, scroll: false); }
             }
+            ScrollToLastTurn();
             ready = true;
             ShowReady();
         }
@@ -130,13 +132,15 @@ public sealed partial class MainWindow : Window
     }
     private void RenderConversation()
     {
+        lastDisplayedTurn = null;
         Conversation.Children.Clear(); Conversation.Children.Add(Welcome);
         Welcome.Visibility = history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var turn in history) AddTurn(turn);
+        foreach (var turn in history) AddTurn(turn, scroll: false);
+        ScrollToLastTurn();
     }
     private void SaveConversation() => AtomicFile.Write(chatPath, JsonSerializer.Serialize(history.TakeLast(60)));
 
-    private void AddTurn(Turn turn)
+    private void AddTurn(Turn turn, bool scroll = true)
     {
         Welcome.Visibility = Visibility.Collapsed;
         var user = turn.Role == "user";
@@ -159,7 +163,26 @@ public sealed partial class MainWindow : Window
         }
         var card = new Border { Child = block, Padding = new Thickness(user ? 20 : 2, 16, user ? 20 : 2, 16), CornerRadius = new CornerRadius(18), Background = user ? Brush("E7EDE2") : new SolidColorBrush(Colors.Transparent) };
         Conversation.Children.Add(card);
-        ConversationScroll.UpdateLayout(); ConversationScroll.ChangeView(null, ConversationScroll.ScrollableHeight, null);
+        lastDisplayedTurn = (card, !user);
+        if (scroll) ScrollToLastTurn();
+    }
+
+    private void ScrollToLastTurn()
+    {
+        // Queue after the composer is enabled/focused and the reply has its final height.
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            ConversationScroll.UpdateLayout();
+            var offset = 0d;
+            if (lastDisplayedTurn is { } displayed && displayed.Card.Parent == Conversation)
+            {
+                var top = displayed.Card.TransformToVisual(Conversation).TransformPoint(new Windows.Foundation.Point()).Y
+                    + ConversationScroll.Padding.Top;
+                offset = ConversationViewport.OffsetForTurn(displayed.Assistant, top,
+                    ConversationScroll.ExtentHeight, ConversationScroll.ViewportHeight);
+            }
+            ConversationScroll.ChangeView(null, offset, null, disableAnimation: true);
+        });
     }
 
     private async Task ShowSources(List<Passage> passages)
@@ -170,7 +193,7 @@ public sealed partial class MainWindow : Window
         {
             var p = passages[i]; var entry = new StackPanel { Spacing = 8 };
             entry.Children.Add(new TextBlock { Text = $"[{i + 1}] {p.Reference}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            entry.Children.Add(new TextBlock { Text = p.AiAssisted ? "AI-ASSISTED ENGLISH + ORIGINAL PALI · E-Piṭaka" : "HUMAN ENGLISH TRANSLATION · SuttaCentral", FontSize = 10, Foreground = Brush(p.AiAssisted ? "896A3F" : "507157"), TextWrapping = TextWrapping.Wrap });
+            entry.Children.Add(new TextBlock { Text = p.AiAssisted ? "AI-ASSISTED ENGLISH · E-Piṭaka" : "HUMAN ENGLISH TRANSLATION · SuttaCentral", FontSize = 10, Foreground = Brush(p.AiAssisted ? "896A3F" : "507157"), TextWrapping = TextWrapping.Wrap });
             entry.Children.Add(new TextBlock { Text = p.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, FontFamily = new("Georgia"), LineHeight = 24 });
             if (Uri.TryCreate(p.Url, UriKind.Absolute, out var uri) && uri.Scheme == "https") entry.Children.Add(new HyperlinkButton { Content = "Read at the source ↗", NavigateUri = uri, HorizontalAlignment = HorizontalAlignment.Left });
             stack.Children.Add(entry);
@@ -182,7 +205,7 @@ public sealed partial class MainWindow : Window
     {
         if (pending != null) return;
         var model = new TextBox { Header = "OpenAI model", Text = settings.Model, PlaceholderText = "An available Responses API model" };
-        var human = new ToggleSwitch { Header = "Canon retrieval", OnContent = "Human translations only", OffContent = "Human translations preferred; bilingual AI-assisted sources allowed", IsOn = settings.HumanTranslationsOnly };
+        var human = new ToggleSwitch { Header = "Canon retrieval", OnContent = "Human translations only", OffContent = "Human translations preferred; AI-assisted English allowed", IsOn = settings.HumanTranslationsOnly };
         var panel = new StackPanel { Spacing = 18, Width = 420 };
         panel.Children.Add(model); panel.Children.Add(human);
         panel.Children.Add(new TextBlock { Text = "Questions, recent conversation, and up to eight retrieved excerpts are sent to OpenAI when you send a message. The complete canon is searched locally. Responses API storage is disabled. Conversation history is saved locally on this computer.", TextWrapping = TextWrapping.Wrap, FontSize = 12 });

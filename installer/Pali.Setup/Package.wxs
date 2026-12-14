@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-<Package Name="Pali — Walk the path" Manufacturer="Already Here" Version="0.2.2" UpgradeCode="A15FBCAE-0F11-435A-B9C2-2CA2BB734130" Scope="perUser" Compressed="yes">
+<Package Name="Pali — Walk the path" Manufacturer="Already Here" Version="0.2.3" UpgradeCode="A15FBCAE-0F11-435A-B9C2-2CA2BB734130" Scope="perUser" Compressed="yes">
  <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer Pali version is already installed."/>
  <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
  <Launch Condition="VersionNT64" Message="Pali requires 64-bit Windows 11."/>
