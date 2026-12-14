@@ -1,16 +1,20 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-<Package Name="Pali — Walk the path" Manufacturer="Already Here" Version="0.2.1" UpgradeCode="A15FBCAE-0F11-435A-B9C2-2CA2BB734130" Scope="perUser" Compressed="yes">
- <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer Pali version is already installed."/>
+<Package Name="Pali — Walk the path" Manufacturer="Already Here" Version="0.2.2" UpgradeCode="A15FBCAE-0F11-435A-B9C2-2CA2BB734130" Scope="perUser" Compressed="yes">
+ <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer Pali version is already installed."/>
  <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
  <Launch Condition="VersionNT64" Message="Pali requires 64-bit Windows 11."/>
+ <Property Id="LAUNCH_AFTER_INSTALL" Value="1" Secure="yes"/>
+ <Property Id="REINSTALLMODE" Value="amus"/>
+ <SetProperty Id="REINSTALL" Value="ALL" Before="CostInitialize" Sequence="both" Condition="Installed AND NOT REMOVE"/>
  <Property Id="OPENAI_API_KEY" Hidden="yes" Secure="yes"/>
  <Property Id="PALI_SEALED_KEY" Hidden="yes" Secure="yes"/>
  <Property Id="PALI_VALIDATED" Secure="yes"/>
  <Property Id="SaveSealedKey" Hidden="yes"/>
  <Binary Id="Actions" SourceFile="$(var.CustomActionPath)"/>
+ <CustomAction Id="LaunchPali" BinaryRef="Actions" DllEntry="LaunchPali" Execute="immediate" Return="ignore"/>
  <CustomAction Id="OpenHelp" BinaryRef="Actions" DllEntry="OpenHelp" Execute="immediate" Return="ignore"/>
  <CustomAction Id="ValidateKey" BinaryRef="Actions" DllEntry="ValidateKey" Execute="immediate" Return="check" HideTarget="yes"/>
- <CustomAction Id="RequireValidatedKey" Error="An OpenAI API key must be entered and successfully validated before Pali can be installed."/>
+ <CustomAction Id="RequireValidatedKey" Error="[PALI_VALIDATION_ERROR]"/>
  <CustomAction Id="PrepareSealedKey" Property="SaveSealedKey" Value="Key=[PALI_SEALED_KEY]" HideTarget="yes"/>
  <CustomAction Id="SaveSealedKey" BinaryRef="Actions" DllEntry="SaveSealedKey" Execute="deferred" Impersonate="yes" Return="check" HideTarget="yes"/>
  <CustomAction Id="RollbackKey" BinaryRef="Actions" DllEntry="RollbackKey" Execute="rollback" Impersonate="yes" Return="ignore"/>
@@ -20,8 +24,11 @@
  <Feature Id="Main" Title="Pali" Level="1"><ComponentGroupRef Id="Payload"/><ComponentRef Id="Shortcut"/></Feature>
  <UIRef Id="WixUI_Common"/>
  <UI>
-  <DialogRef Id="FilesInUse"/><DialogRef Id="ErrorDlg"/><DialogRef Id="FatalError"/><DialogRef Id="UserExit"/><DialogRef Id="ExitDialog"/>
+  <DialogRef Id="FilesInUse"/><DialogRef Id="MsiRMFilesInUse"/><DialogRef Id="CancelDlg"/><DialogRef Id="ErrorDlg"/><DialogRef Id="FatalError"/><DialogRef Id="UserExit"/><DialogRef Id="ExitDialog"/>
   <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return"/>
+  <ProgressText Action="ValidateKey" Message="Checking your OpenAI API key…"/>
+  <ProgressText Action="SaveSealedKey" Message="Securing your OpenAI connection…"/>
+  <ProgressText Action="CommitKey" Message="Finishing your OpenAI connection…"/>
   <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="14" Bold="yes"/><TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="12" Bold="yes"/>
   <TextStyle Id="Normal" FaceName="Segoe UI" Size="9"/><TextStyle Id="Heading" FaceName="Segoe UI" Size="14" Bold="yes"/><Property Id="DefaultUIFont" Value="Normal"/>
   <Dialog Id="ApiKeyDlg" Width="400" Height="300" Title="Walk the path — Pali setup">
@@ -30,19 +37,29 @@
    <Control Id="Label" Type="Text" X="20" Y="128" Width="360" Height="18" Text="OpenAI project secret key"/>
    <Control Id="Key" Type="Edit" X="20" Y="150" Width="360" Height="20" Property="OPENAI_API_KEY" Password="yes"/>
    <Control Id="Help" Type="PushButton" X="20" Y="185" Width="155" Height="22" Text="Open key setup instructions"><Publish Event="DoAction" Value="OpenHelp"/></Control>
+   <Control Id="LaunchAfter" Type="CheckBox" X="190" Y="185" Width="190" Height="22" Property="LAUNCH_AFTER_INSTALL" CheckBoxValue="1" Text="Launch after Installation"/>
    <Control Id="Privacy" Type="Text" X="20" Y="220" Width="360" Height="28" Text="Your key is never sent to Already Here. Validation goes directly to OpenAI. The canon and application are included in this installer."/>
-   <Control Id="Install" Type="PushButton" X="218" Y="266" Width="78" Height="22" Default="yes" Text="Install"><Publish Event="DoAction" Value="ValidateKey" Order="1"/><Publish Event="EndDialog" Value="Return" Condition="PALI_VALIDATED = 1" Order="2"/></Control>
+   <Control Id="Install" Type="PushButton" X="218" Y="266" Width="78" Height="22" Default="yes" Text="Install" DisableCondition="PALI_INSTALLING = 1"><Publish Property="PALI_INSTALLING" Value="1" Order="1"/><Publish Event="EndDialog" Value="Return" Order="2"/></Control>
    <Control Id="Cancel" Type="PushButton" X="304" Y="266" Width="76" Height="22" Cancel="yes" Text="Cancel"><Publish Event="EndDialog" Value="Exit"/></Control>
   </Dialog>
+  <Dialog Id="InstallingDlg" Width="400" Height="300" Title="Walk the path — Pali setup" Modeless="yes">
+   <Control Id="Title" Type="Text" X="20" Y="18" Width="360" Height="24" Text="{\Heading}Preparing your place on the path"/>
+   <Control Id="Body" Type="Text" X="20" Y="60" Width="360" Height="48" Text="Setup is checking your key and installing Pali. Existing program files will be replaced. Your conversations and settings are kept."/>
+   <Control Id="Action" Type="Text" X="20" Y="128" Width="360" Height="32" Text="Preparing your OpenAI connection and English canon…"/>
+   <Control Id="Progress" Type="ProgressBar" X="20" Y="170" Width="360" Height="18" ProgressBlocks="yes"><Subscribe Event="SetProgress" Attribute="Progress"/></Control>
+   <Control Id="Wait" Type="Text" X="20" Y="218" Width="360" Height="28" Text="Please keep this window open until installation finishes."/>
+   <Control Id="Install" Type="PushButton" X="218" Y="266" Width="78" Height="22" Disabled="yes" Text="Installing…"/>
+   <Control Id="Cancel" Type="PushButton" X="304" Y="266" Width="76" Height="22" Cancel="yes" Text="Cancel"><Publish Event="SpawnDialog" Value="CancelDlg"/></Control>
+  </Dialog>
  </UI>
- <InstallUISequence><Show Dialog="FatalError" OnExit="error"/><Show Dialog="UserExit" OnExit="cancel"/><Show Dialog="ExitDialog" OnExit="success"/><Show Dialog="ApiKeyDlg" After="CostFinalize" Condition="NOT Installed AND NOT REMOVE"/></InstallUISequence>
+ <InstallUISequence><Show Dialog="FatalError" OnExit="error"/><Show Dialog="UserExit" OnExit="cancel"/><Show Dialog="ExitDialog" OnExit="success"/><Show Dialog="ApiKeyDlg" After="CostFinalize" Condition="NOT REMOVE"/><Show Dialog="InstallingDlg" Before="ExecuteAction" Condition="NOT REMOVE"/><Custom Action="LaunchPali" After="ExecuteAction" Condition="NOT REMOVE AND LAUNCH_AFTER_INSTALL = 1 AND UILevel &gt;= 4"/></InstallUISequence>
  <AdminUISequence><Show Dialog="FatalError" OnExit="error"/><Show Dialog="UserExit" OnExit="cancel"/><Show Dialog="ExitDialog" OnExit="success"/></AdminUISequence>
  <InstallExecuteSequence>
-  <Custom Action="ValidateKey" Before="InstallInitialize" Condition="NOT Installed AND NOT REMOVE"/>
-  <Custom Action="RequireValidatedKey" After="ValidateKey" Condition="NOT Installed AND NOT REMOVE AND PALI_VALIDATED &lt;&gt; 1"/>
-  <Custom Action="PrepareSealedKey" After="InstallFiles" Condition="NOT Installed AND NOT REMOVE"/>
-  <Custom Action="RollbackKey" After="PrepareSealedKey" Condition="NOT Installed AND NOT REMOVE"/>
-  <Custom Action="CommitKey" After="SaveSealedKey" Condition="NOT Installed AND NOT REMOVE"/>
-  <Custom Action="SaveSealedKey" After="RollbackKey" Condition="NOT Installed AND NOT REMOVE"/>
+  <Custom Action="ValidateKey" Before="InstallInitialize" Condition="NOT REMOVE"/>
+  <Custom Action="RequireValidatedKey" After="ValidateKey" Condition="NOT REMOVE AND PALI_VALIDATED &lt;&gt; 1"/>
+  <Custom Action="PrepareSealedKey" After="InstallFiles" Condition="NOT REMOVE"/>
+  <Custom Action="RollbackKey" After="PrepareSealedKey" Condition="NOT REMOVE"/>
+  <Custom Action="CommitKey" After="SaveSealedKey" Condition="NOT REMOVE"/>
+  <Custom Action="SaveSealedKey" After="RollbackKey" Condition="NOT REMOVE"/>
  </InstallExecuteSequence>
 </Package></Wix>

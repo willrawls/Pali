@@ -44,9 +44,9 @@ Downloaded texts keep their own licenses: SuttaCentral Bilara translations CC0; 
 The ocean background was generated with the built-in image-generation tool for this app. Its generation prompt is recorded in `docs/background-prompt.txt`.
 
 
-## Installable releases (0.2.1)
+## Installable releases (0.2.2)
 
-[Walk the path](https://alreadyhere.training/walk-the-path/) provides downloads and an OpenAI setup checklist. Packages live at https://github.com/willrawls/Pali/releases/tag/v0.2.1.
+[Walk the path](https://alreadyhere.training/walk-the-path/) provides downloads and an OpenAI setup checklist. Packages live at https://github.com/willrawls/Pali/releases/tag/v0.2.2.
 
 Windows: one self-contained x64 MSI includes WinUI 3, .NET and the canon. Setup requires a project API key, checks it directly against OpenAI's Models endpoint, and blocks interactive and quiet installation without successful validation. Internet access and Models read permission are required. API billing and model access are separate from this authentication check. The key is protected with Windows DPAPI for the installing user and saved when installation commits. Installation is per-user; uninstall retains conversations and credentials. No key is bundled. The MSI is unsigned.
 
@@ -56,3 +56,6 @@ Build Windows with `./scripts/Build-WindowsInstaller.ps1` after `./Download-Cano
 
 
 Source preparation needs `python -m pip install -r requirements-sources.txt`. `python -X utf8 prepare_sources.py` regenerates the 39 files; `python -X utf8 -m scripts.audit_sources` verifies all canonical English against the original reviewed archive and checks hashes and coverage. Each file is under 1.8 million tokens using the larger of cl100k_base and o200k_base counts. Previous upload sets are preserved under artifacts/source-backups. `python -m unittest scripts.test_book_sources` checks extraction and whole-document packing. The local original archives remain preserved; only the English bundles are uploaded and packaged.
+
+
+Windows setup starts installation on the first Install click, shows visible progress with a disabled Install button, and validates the key once in the execution sequence. The checked Launch after Installation option appears beside the setup-instructions button and launches Pali automatically only after success. Unchecking it leaves the app closed; quiet installs do not auto-launch. Running the same MSI again forces replacement of all program files; rebuilt packages of the same version are also accepted. Conversations and settings remain outside the installation folder. Run `./scripts/Test-WindowsInstaller.ps1 -RunKeyGate` to check the compiled UI flow and missing-key rejection. Native UI checks also cover one-click install, automatic launch, and overwrite on a second run with launch unchecked.

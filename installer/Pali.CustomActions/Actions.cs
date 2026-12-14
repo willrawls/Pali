@@ -19,6 +19,7 @@ public static class Actions
     [CustomAction]
     public static ActionResult ValidateKey(Session session)
     {
+        session["PALI_VALIDATION_ERROR"] = "An OpenAI API key must be successfully validated before installation can continue.";
         session["PALI_VALIDATED"] = "";
         session["PALI_SEALED_KEY"] = "";
         var key = session["OPENAI_API_KEY"].Trim();
@@ -46,8 +47,21 @@ public static class Actions
     private static ActionResult Reject(Session session, string message)
     {
         // Never log a request, response body, property value or credential.
-        if (int.TryParse(session["UILevel"], out var level) && level >= 4) using (var record = new Record(1)) { record[0] = message; session.Message(InstallMessage.User, record); }
+        session["PALI_VALIDATION_ERROR"] = message;
         return ActionResult.Success;
+    }
+    [CustomAction]
+    public static ActionResult LaunchPali(Session session)
+    {
+        try
+        {
+            var folder = session["INSTALLFOLDER"];
+            var executable = Path.Combine(folder, "Pali.Desktop.exe");
+            if (!File.Exists(executable)) return ActionResult.Failure;
+            Process.Start(new ProcessStartInfo(executable) { WorkingDirectory = folder, UseShellExecute = true });
+            return ActionResult.Success;
+        }
+        catch { return ActionResult.Failure; }
     }
     [CustomAction]
     public static ActionResult SaveSealedKey(Session session)

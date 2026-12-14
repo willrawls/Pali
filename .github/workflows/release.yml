@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (v0.2.1)
+        description: Release tag (v0.2.2)
         required: true
-        default: v0.2.1
+        default: v0.2.2
 permissions:
   contents: write
 jobs:
@@ -30,14 +30,9 @@ jobs:
           dotnet test tests/Pali.Tests/Pali.Tests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
           ./scripts/Build-WindowsInstaller.ps1
-      - name: Verify missing-key installation gate
+      - name: Verify installer UI and credential gate
         shell: pwsh
-        run: |
-          $msi = (Resolve-Path artifacts/installers/Pali-Windows-x64.msi).Path
-          $log = Join-Path $PWD 'artifacts/no-key.log'
-          $install = Start-Process msiexec.exe -ArgumentList @('/i', $msi, '/qn', '/norestart', 'PALI_VALIDATED=1', '/l*v', $log) -Wait -PassThru
-          if ($install.ExitCode -ne 1603) { throw 'Missing-key installation was not rejected' }
-          if (!(Select-String -Path $log -SimpleMatch 'Action start' | Where-Object { $_ -match 'RequireValidatedKey' })) { throw 'Key-validation gate did not run' }
+        run: ./scripts/Test-WindowsInstaller.ps1 -RunKeyGate
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
@@ -95,5 +90,5 @@ jobs:
         run: |
           cd packages
           sha256sum * > SHA256SUMS.txt
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$COMMIT" --title "Pali — Walk the path 0.2.1" --notes "Windows MSI requires an OpenAI project API key and validates it directly with OpenAI. All packages include 39 English-only book-based source files covering all 65 reviewed root-canon volumes. AI-assisted English is labeled; human alternatives are included. All packages include the reviewed canon and a self-contained .NET runtime. Windows uses WinUI 3; macOS/Linux use Avalonia and the same Pali core. macOS PKGs are unsigned and not notarized; Linux targets Debian/Ubuntu x64. API usage has separate billing. Native macOS/Linux desktop interaction has not been verified on a physical machine."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$COMMIT" --title "Pali — Walk the path 0.2.2" --notes "Windows MSI requires an OpenAI project API key and validates it directly with OpenAI. All packages include 39 English-only book-based source files covering all 65 reviewed root-canon volumes. AI-assisted English is labeled; human alternatives are included. All packages include the reviewed canon and a self-contained .NET runtime. Windows uses WinUI 3; macOS/Linux use Avalonia and the same Pali core. macOS PKGs are unsigned and not notarized; Linux targets Debian/Ubuntu x64. API usage has separate billing. Native macOS/Linux desktop interaction has not been verified on a physical machine."
           gh release upload "$TAG" * --clobber
